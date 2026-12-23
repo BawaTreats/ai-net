@@ -141,3 +141,23 @@ On a failing run:
 2. Run `npm run test:visual:update` (via Docker on Linux) to generate initial baselines.
 3. Commit the new baseline PNGs.
 4. Update the table in this document.
+
+---
+
+## Storybook Accessibility Testing (WCAG 2.1 AA)
+
+Component-level accessibility audits are integrated directly into Storybook via `@storybook/addon-a11y` and `@storybook/test-runner` (`axe-playwright`):
+
+- **Addon configuration**: `frontend/.storybook/main.ts` registers `@storybook/addon-a11y`.
+- **WCAG 2.1 AA rule set & failure gate**: `frontend/.storybook/preview.ts` sets `parameters.a11y.test = 'error'` with axe-core tags `['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']` so violations fail Storybook interaction tests.
+- **Automated runner**: `frontend/.storybook/test-runner.ts` injects axe-core on every story render and fails the run on any WCAG 2.1 AA violation with detailed selector and HTML diagnostics.
+- **Story documentation**: Known non-critical limitations and remediated issues are documented inside each story's `parameters.docs.description.component` with direct links to W3C WCAG 2.1 success criteria.
+- **CI enforcement**: `.github/workflows/storybook.yml` builds Storybook and executes `npm --prefix frontend run test-storybook:ci` on pull requests touching `frontend/**` and pushes to `main`, reporting accessibility violations as errors.
+
+### Running Storybook accessibility tests locally
+
+```bash
+cd frontend
+npm run build-storybook
+npm run test-storybook:ci
+```
