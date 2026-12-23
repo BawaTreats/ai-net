@@ -2,11 +2,12 @@ import React, { useState, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { QRCodeSVG } from 'qrcode.react';
-import { User, LogOut } from 'lucide-react';
+import { User, LogOut, Compass } from 'lucide-react';
 import { useWallet } from '../hooks/useWallet';
 import { useTheme } from '../hooks/useTheme';
 import { useProfile } from '../hooks/useProfile';
 import { useToast } from '../hooks/useToast';
+import { useOnboarding } from '../context/OnboardingContext';
 import { CopyButton } from '../components/common/CopyButton';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { WalletQRCode } from '../components/wallet/WalletQRCode';
@@ -73,6 +74,7 @@ const ProfilePage: React.FC = () => {
   const { address, connected, disconnect } = useWallet();
   const { mode, setMode } = useTheme();
   const { showToast } = useToast();
+  const onboarding = useOnboarding();
 
   const { stats, notificationPrefs, loadingStats, savingPrefs, updateNotificationPref } =
     useProfile(address ?? null);
@@ -90,6 +92,11 @@ const ProfilePage: React.FC = () => {
     showToast('Wallet disconnected', 'info');
     navigate('/wallet', { replace: true });
   }, [disconnect, navigate, showToast]);
+
+  const handleRestartTour = useCallback(() => {
+    onboarding?.startTour();
+    navigate('/dashboard');
+  }, [onboarding, navigate]);
 
   if (!address) return null;
 
@@ -306,6 +313,25 @@ const ProfilePage: React.FC = () => {
               <option value="zh">中文</option>
               <option value="es">Español</option>
             </select>
+          </div>
+
+          {/* Onboarding Tour */}
+          <div className={styles.toggleRow}>
+            <div className={styles.toggleLabel}>
+              Onboarding Tour
+              <span className={styles.toggleSub}>
+                Replay the guided walkthrough for dashboard metrics, tasks, agents, and wallet
+              </span>
+            </div>
+            <button
+              type="button"
+              className={styles.tourBtn}
+              onClick={handleRestartTour}
+              data-testid="restart-onboarding-tour-btn"
+            >
+              <Compass size={15} aria-hidden="true" />
+              Restart tour
+            </button>
           </div>
         </div>
       </section>

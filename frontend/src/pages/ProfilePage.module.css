@@ -277,6 +277,27 @@
   border-color: var(--accent, #6366f1);
 }
 
+.tourBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  background: rgba(99, 102, 241, 0.14);
+  border: 1px solid rgba(99, 102, 241, 0.45);
+  border-radius: var(--radius-sm, 0.375rem);
+  color: var(--text-primary, #f1f5f9);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.tourBtn:hover {
+  background: rgba(99, 102, 241, 0.25);
+  border-color: var(--accent, #6366f1);
+}
+
 /* ── Danger zone ─────────────────────────────────────────────────────── */
 .dangerZone {
   border-color: rgba(239, 68, 68, 0.3);
