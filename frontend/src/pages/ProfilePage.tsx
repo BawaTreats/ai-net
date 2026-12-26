@@ -403,8 +403,8 @@ const ProfilePage: React.FC = () => {
       </section>
 
       {/* ── Wallet address card ── */}
-      <section className={styles.panel} aria-label="Wallet address">
-        <p className={styles.sectionTitle}>Wallet</p>
+      <section className={styles.panel} aria-label={t('profile.wallet', 'Wallet')}>
+        <p className={styles.sectionTitle}>{t('profile.wallet', 'Wallet')}</p>
         <div className={styles.addressCard}>
           <button
             className={styles.qrThumb}
@@ -422,7 +422,7 @@ const ProfilePage: React.FC = () => {
           </button>
 
           <div className={styles.addressInfo}>
-            <span className={styles.addressLabel}>Public Key</span>
+            <span className={styles.addressLabel}>{t('profile.publicKey', 'Public Key')}</span>
             <div className={styles.addressRow}>
               <span className={styles.addressText}>{truncated}</span>
               <CopyButton text={address} label="Copy" iconSize={14} />
@@ -442,32 +442,32 @@ const ProfilePage: React.FC = () => {
       </section>
 
       {/* ── Stats grid ── */}
-      <section className={styles.panel} aria-label="Stats">
-        <p className={styles.sectionTitle}>Stats</p>
+      <section className={styles.panel} aria-label={t('profile.stats', 'Stats')}>
+        <p className={styles.sectionTitle}>{t('profile.stats', 'Stats')}</p>
         {loadingStats ? (
           <SkeletonText lines={2} />
         ) : (
           <div className={styles.statsGrid}>
             <div className={styles.statCard}>
-              <span className={styles.statLabel}>XLM Spent</span>
+              <span className={styles.statLabel}>{t('profile.xlmSpent', 'XLM Spent')}</span>
               <span className={styles.statValue}>
                 {stats ? stats.totalXLMSpent.toFixed(2) : '—'}
               </span>
             </div>
             <div className={styles.statCard}>
-              <span className={styles.statLabel}>Success Rate</span>
+              <span className={styles.statLabel}>{t('profile.successRate', 'Success Rate')}</span>
               <span className={styles.statValue}>
                 {stats ? `${stats.successRate.toFixed(0)}%` : '—'}
               </span>
             </div>
             <div className={styles.statCard}>
-              <span className={styles.statLabel}>Avg Cost</span>
+              <span className={styles.statLabel}>{t('profile.avgCost', 'Avg Cost')}</span>
               <span className={styles.statValue}>
                 {stats ? `${stats.averageTaskCostXLM.toFixed(2)} XLM` : '—'}
               </span>
             </div>
             <div className={styles.statCard}>
-              <span className={styles.statLabel}>Top Agent</span>
+              <span className={styles.statLabel}>{t('profile.topAgent', 'Top Agent')}</span>
               <span className={styles.statValue}>
                 {stats?.favoriteCapability ?? '—'}
               </span>
@@ -477,8 +477,8 @@ const ProfilePage: React.FC = () => {
       </section>
 
       {/* ── Recent tasks ── */}
-      <section className={styles.panel} aria-label="Recent tasks">
-        <p className={styles.sectionTitle}>Recent Tasks</p>
+      <section className={styles.panel} aria-label={t('profile.recentTasks', 'Recent Tasks')}>
+        <p className={styles.sectionTitle}>{t('profile.recentTasks', 'Recent Tasks')}</p>
         {loadingStats ? (
           <SkeletonText lines={3} />
         ) : recentTasks.length > 0 ? (
@@ -495,22 +495,17 @@ const ProfilePage: React.FC = () => {
                   to={`/tasks/${taskItem.taskId}`}
                   className={styles.taskLink}
                   aria-label={`View task ${taskItem.taskId}`}
-                  onClick={(e) => handleGuardedNavigate(`/tasks/${taskItem.taskId}`, e)}
                 >
-                  View →
+                  {t('common.view', 'View')} →
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
           <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-            No recent tasks.{' '}
-            <Link
-              to="/tasks/new"
-              style={{ color: 'var(--accent)' }}
-              onClick={(e) => handleGuardedNavigate('/tasks/new', e)}
-            >
-              Submit one
+            {t('profile.noRecentTasks', 'No recent tasks.')}{' '}
+            <Link to="/tasks/new" style={{ color: 'var(--accent)' }}>
+              {t('profile.submitOne', 'Submit one')}
             </Link>
           </p>
         )}
@@ -525,91 +520,100 @@ const ProfilePage: React.FC = () => {
           }}
           onClick={(e) => handleGuardedNavigate('/tasks', e)}
         >
-          View all tasks →
+          {t('profile.viewAllTasks', 'View all tasks →')}
         </Link>
       </section>
 
       {/* ── Notification preferences ── */}
-      <section className={styles.panel} aria-label="Notification preferences">
-        <p className={styles.sectionTitle}>Notifications</p>
+      <section className={styles.panel} aria-label={t('profile.notifications', 'Notifications')}>
+        <p className={styles.sectionTitle}>{t('profile.notifications', 'Notifications')}</p>
         <div className={styles.toggleList}>
           <ToggleSwitch
             id="notif-task-completed"
             checked={notificationPrefs.task_completed}
             onChange={(v) => updateNotificationPref('task_completed', v)}
-            label="Task completed"
-            sub="Notify when a task finishes successfully"
+            label={t('profile.taskCompleted', 'Task completed')}
+            sub={t('profile.taskCompletedSub', 'Notify when a task finishes successfully')}
             disabled={savingPrefs}
           />
           <ToggleSwitch
             id="notif-payment-received"
             checked={notificationPrefs.payment_received}
             onChange={(v) => updateNotificationPref('payment_received', v)}
-            label="Payment received"
-            sub="Notify when XLM is credited to your wallet"
+            label={t('profile.paymentReceived', 'Payment received')}
+            sub={t('profile.paymentReceivedSub', 'Notify when XLM is credited to your wallet')}
             disabled={savingPrefs}
           />
           <ToggleSwitch
             id="notif-agent-failed"
             checked={notificationPrefs.agent_failed}
             onChange={(v) => updateNotificationPref('agent_failed', v)}
-            label="Agent failed"
-            sub="Notify when a DAG node encounters an error"
+            label={t('profile.agentFailed', 'Agent failed')}
+            sub={t('profile.agentFailedSub', 'Notify when a DAG node encounters an error')}
             disabled={savingPrefs}
           />
         </div>
       </section>
 
       {/* ── App preferences ── */}
-      <section className={styles.panel} aria-label="App preferences">
-        <p className={styles.sectionTitle}>Preferences</p>
+      <section className={styles.panel} aria-label={t('profile.preferences', 'Preferences')}>
+        <p className={styles.sectionTitle}>{t('profile.preferences', 'Preferences')}</p>
         <div className={styles.toggleList}>
           <div className={styles.toggleRow}>
             <label htmlFor="pref-theme" className={styles.toggleLabel}>
-              Theme
+              {t('profile.theme', 'Theme')}
             </label>
             <select
               id="pref-theme"
               className={styles.prefSelect}
               value={mode}
               onChange={(e) => setMode(e.target.value as 'light' | 'dark' | 'system')}
-              aria-label="Theme preference"
+              aria-label={t('profile.theme', 'Theme')}
             >
-              <option value="system">System</option>
-              <option value="dark">Dark</option>
-              <option value="light">Light</option>
+              <option value="system">{t('profile.themeSystem', 'System')}</option>
+              <option value="dark">{t('profile.themeDark', 'Dark')}</option>
+              <option value="light">{t('profile.themeLight', 'Light')}</option>
             </select>
           </div>
 
           <div className={styles.toggleRow}>
             <label htmlFor="pref-language" className={styles.toggleLabel}>
-              Language
+              {t('profile.language', 'Language')}
             </label>
             <select
               id="pref-language"
               className={styles.prefSelect}
-              value={i18n.language}
-              onChange={(e) => i18n.changeLanguage(e.target.value)}
-              aria-label="Language preference"
+              value={i18n.resolvedLanguage ?? i18n.language}
+              onChange={(e) => {
+                const lng = e.target.value;
+                try {
+                  localStorage.setItem('ainet_locale', lng);
+                } catch {
+                  // ignore storage errors
+                }
+                void i18n.changeLanguage(lng);
+              }}
+              aria-label={t('profile.language', 'Language')}
+              data-testid="profile-language-switcher"
             >
               <option value="en">English</option>
-              <option value="zh">中文</option>
               <option value="es">Español</option>
+              <option value="zh">中文</option>
             </select>
           </div>
         </div>
       </section>
 
       {/* ── Danger zone ── */}
-      <section className={`${styles.panel} ${styles.dangerZone}`} aria-label="Danger zone">
-        <p className={`${styles.sectionTitle} ${styles.dangerTitle}`}>Danger Zone</p>
+      <section className={`${styles.panel} ${styles.dangerZone}`} aria-label={t('profile.dangerZone', 'Danger Zone')}>
+        <p className={`${styles.sectionTitle} ${styles.dangerTitle}`}>{t('profile.dangerZone', 'Danger Zone')}</p>
         <button
           className={styles.disconnectBtn}
           onClick={() => setShowDisconnectConfirm(true)}
           type="button"
         >
           <LogOut size={15} aria-hidden="true" />
-          Disconnect Wallet
+          {t('profile.disconnectWallet', 'Disconnect Wallet')}
         </button>
       </section>
 
@@ -640,11 +644,11 @@ const ProfilePage: React.FC = () => {
       {showDisconnectConfirm && (
         <ConfirmDialog
           open={showDisconnectConfirm}
-          title="Disconnect Wallet"
-          description="You are about to disconnect your Stellar wallet from ai-net."
-          consequence="Any pending task payments will be cancelled and cannot be recovered."
-          confirmLabel="Disconnect"
-          cancelLabel="Keep Connected"
+          title={t('profile.disconnectWallet', 'Disconnect Wallet')}
+          description={t('profile.disconnectDescription', 'You are about to disconnect your Stellar wallet from ai-net.')}
+          consequence={t('profile.disconnectConsequence', 'Any pending task payments will be cancelled and cannot be recovered.')}
+          confirmLabel={t('common.disconnect', 'Disconnect')}
+          cancelLabel={t('profile.keepConnected', 'Keep Connected')}
           onConfirm={handleDisconnect}
           onCancel={() => setShowDisconnectConfirm(false)}
         />
