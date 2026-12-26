@@ -223,6 +223,9 @@ jobs:
       - name: Lint check
         run: npm run lint
 
+      - name: Verify i18n en/es key parity
+        run: npm run i18n:check
+
       - name: Type-check and build
         run: npm run build
 
