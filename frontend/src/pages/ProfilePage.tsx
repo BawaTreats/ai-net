@@ -1,16 +1,20 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { QRCodeSVG } from 'qrcode.react';
-import { User, LogOut } from 'lucide-react';
+import { User, LogOut, Pencil, Camera, Check, X } from 'lucide-react';
 import { useWallet } from '../hooks/useWallet';
 import { useTheme } from '../hooks/useTheme';
-import { useProfile } from '../hooks/useProfile';
+import { useProfile, validateDisplayName } from '../hooks/useProfile';
 import { useToast } from '../hooks/useToast';
 import { CopyButton } from '../components/common/CopyButton';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { WalletQRCode } from '../components/wallet/WalletQRCode';
-import { Skeleton, SkeletonText } from '../components/common/Skeleton';
+import { SkeletonText } from '../components/common/Skeleton';
+import {
+  AvatarCropModal,
+  validateAvatarFile,
+} from '../components/profile/AvatarCropModal';
 import styles from './ProfilePage.module.css';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -74,16 +78,81 @@ const ProfilePage: React.FC = () => {
   const { mode, setMode } = useTheme();
   const { showToast } = useToast();
 
-  const { stats, notificationPrefs, loadingStats, savingPrefs, updateNotificationPref } =
-    useProfile(address ?? null);
+  const {
+    stats,
+    displayName,
+    avatarUrl,
+    notificationPrefs,
+    loadingStats,
+    savingPrefs,
+    savingProfile,
+    profileError,
+    validationErrors,
+    updateNotificationPref,
+    saveProfile,
+    clearProfileErrors,
+  } = useProfile(address ?? null);
 
   const [showQR, setShowQR] = useState(false);
   const [showDisconnectConfirm, setShowDisconnectConfirm] = useState(false);
 
+  // Editable profile state
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [draftName, setDraftName] = useState(displayName);
+  const [draftAvatar, setDraftAvatar] = useState<string | null>(avatarUrl);
+  const [inlineNameError, setInlineNameError] = useState<string | null>(null);
+  const [inlineAvatarError, setInlineAvatarError] = useState<string | null>(null);
+  const [cropSource, setCropSource] = useState<{ url: string; mimeType: string } | null>(null);
+  const [pendingNavigation, setPendingNavigation] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Keep draft synced when profile loads from server/cache
+  useEffect(() => {
+    setDraftName(displayName);
+  }, [displayName]);
+
+  useEffect(() => {
+    setDraftAvatar(avatarUrl);
+  }, [avatarUrl]);
+
+  const hasUnsavedChanges =
+    (isEditingName && draftName.trim() !== displayName) || draftAvatar !== avatarUrl;
+
+  // Prompt browser tab close / reload when unsaved changes exist
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
   // Redirect if wallet not connected
-  React.useEffect(() => {
+  useEffect(() => {
     if (!connected) navigate('/wallet', { replace: true });
   }, [connected, navigate]);
+
+  const handleGuardedNavigate = useCallback(
+    (to: string, event?: React.MouseEvent) => {
+      if (hasUnsavedChanges) {
+        event?.preventDefault();
+        setPendingNavigation(to);
+      }
+    },
+    [hasUnsavedChanges]
+  );
+
+  const handleConfirmLeave = useCallback(() => {
+    const dest = pendingNavigation;
+    setPendingNavigation(null);
+    setIsEditingName(false);
+    setDraftName(displayName);
+    setDraftAvatar(avatarUrl);
+    if (dest) navigate(dest);
+  }, [pendingNavigation, displayName, avatarUrl, navigate]);
 
   const handleDisconnect = useCallback(() => {
     disconnect();
@@ -91,16 +160,81 @@ const ProfilePage: React.FC = () => {
     navigate('/wallet', { replace: true });
   }, [disconnect, navigate, showToast]);
 
+  const handleStartEditName = () => {
+    setDraftName(displayName);
+    setInlineNameError(null);
+    clearProfileErrors();
+    setIsEditingName(true);
+  };
+
+  const handleCancelEditName = () => {
+    setDraftName(displayName);
+    setInlineNameError(null);
+    clearProfileErrors();
+    setIsEditingName(false);
+  };
+
+  const handleSaveProfile = async (event?: React.FormEvent) => {
+    event?.preventDefault();
+    const err = isEditingName ? validateDisplayName(draftName) : null;
+    if (err) {
+      setInlineNameError(err);
+      return;
+    }
+    setInlineNameError(null);
+    const ok = await saveProfile({
+      displayName: isEditingName ? draftName : undefined,
+      avatarUrl: draftAvatar !== avatarUrl ? draftAvatar : undefined,
+    });
+    if (ok) {
+      setIsEditingName(false);
+      showToast('Profile updated', 'success');
+    }
+  };
+
+  const handleAvatarFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const fileErr = validateAvatarFile(file);
+    if (fileErr) {
+      setInlineAvatarError(fileErr);
+      return;
+    }
+
+    setInlineAvatarError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setCropSource({ url: reader.result, mimeType: file.type });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCropConfirm = (croppedDataUrl: string) => {
+    setDraftAvatar(croppedDataUrl);
+    setCropSource(null);
+    setInlineAvatarError(null);
+  };
+
   if (!address) return null;
 
   const truncated = truncateAddress(address);
+  const displayedNameError = inlineNameError ?? validationErrors.displayName ?? null;
+  const displayedAvatarError = inlineAvatarError ?? validationErrors.avatar ?? null;
 
-  // Mock recent tasks pulled from localStorage optimistic cache
+  // Recent tasks pulled from localStorage optimistic cache
   const recentTasks: Array<{ taskId: string; prompt: string; status: string }> = [];
   try {
     const raw = localStorage.getItem('pending_tasks');
     if (raw) {
-      const parsed = JSON.parse(raw) as Array<{ taskId: string; prompt: string; status: string }>;
+      const parsed = JSON.parse(raw) as Array<{
+        taskId: string;
+        prompt: string;
+        status: string;
+      }>;
       recentTasks.push(...parsed.slice(0, 5));
     }
   } catch {
@@ -115,11 +249,163 @@ const ProfilePage: React.FC = () => {
         <h1 className={styles.pageTitle}>{t('nav.profile', 'Profile')}</h1>
       </div>
 
+      {/* ── Editable Identity (Avatar + Display Name) ── */}
+      <section className={styles.panel} aria-label="Profile identity">
+        <p className={styles.sectionTitle}>Identity</p>
+        <form
+          className={styles.identityCard}
+          onSubmit={handleSaveProfile}
+          data-testid="profile-identity-form"
+        >
+          <div className={styles.avatarColumn}>
+            <div className={styles.avatarFrame} data-testid="profile-avatar-preview">
+              {draftAvatar ? (
+                <img
+                  src={draftAvatar}
+                  alt={displayName ? `${displayName} avatar` : 'Profile avatar'}
+                  className={styles.avatarImage}
+                />
+              ) : (
+                <User size={34} aria-hidden="true" className={styles.avatarPlaceholderIcon} />
+              )}
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png"
+              className={styles.hiddenFileInput}
+              onChange={handleAvatarFileChange}
+              aria-label="Upload avatar image"
+              data-testid="avatar-file-input"
+            />
+            <button
+              type="button"
+              className={styles.uploadAvatarBtn}
+              onClick={() => fileInputRef.current?.click()}
+              data-testid="upload-avatar-btn"
+            >
+              <Camera size={14} aria-hidden="true" />
+              Upload avatar
+            </button>
+            <span className={styles.avatarHint}>JPEG or PNG, max 2 MB</span>
+            {displayedAvatarError && (
+              <p className={styles.fieldError} role="alert" data-testid="avatar-error">
+                {displayedAvatarError}
+              </p>
+            )}
+          </div>
+
+          <div className={styles.identityFields}>
+            <div className={styles.fieldGroup}>
+              <label htmlFor="profile-display-name" className={styles.addressLabel}>
+                Display Name
+              </label>
+
+              {isEditingName ? (
+                <div className={styles.inlineEditRow}>
+                  <input
+                    id="profile-display-name"
+                    type="text"
+                    className={styles.nameInput}
+                    value={draftName}
+                    onChange={(e) => {
+                      setDraftName(e.target.value);
+                      if (inlineNameError) setInlineNameError(null);
+                    }}
+                    placeholder="Enter display name"
+                    maxLength={50}
+                    aria-invalid={Boolean(displayedNameError)}
+                    aria-describedby={displayedNameError ? 'display-name-error' : undefined}
+                    data-testid="display-name-input"
+                  />
+                  <button
+                    type="submit"
+                    className={styles.saveBtn}
+                    disabled={savingProfile}
+                    data-testid="save-profile-btn"
+                  >
+                    <Check size={14} aria-hidden="true" />
+                    {savingProfile ? 'Saving…' : 'Save'}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.cancelEditBtn}
+                    onClick={handleCancelEditName}
+                    disabled={savingProfile}
+                    data-testid="cancel-edit-name-btn"
+                  >
+                    <X size={14} aria-hidden="true" />
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <div className={styles.displayNameRow}>
+                  <span
+                    className={styles.displayNameValue}
+                    data-testid="display-name-value"
+                  >
+                    {displayName || 'Unnamed Explorer'}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.editInlineBtn}
+                    onClick={handleStartEditName}
+                    aria-label="Edit display name"
+                    data-testid="edit-display-name-btn"
+                  >
+                    <Pencil size={13} aria-hidden="true" />
+                    Edit
+                  </button>
+                </div>
+              )}
+
+              {displayedNameError && (
+                <p
+                  id="display-name-error"
+                  className={styles.fieldError}
+                  role="alert"
+                  data-testid="display-name-error"
+                >
+                  {displayedNameError}
+                </p>
+              )}
+            </div>
+
+            {draftAvatar !== avatarUrl && !isEditingName && (
+              <div className={styles.pendingAvatarActions}>
+                <button
+                  type="submit"
+                  className={styles.saveBtn}
+                  disabled={savingProfile}
+                  data-testid="save-avatar-btn"
+                >
+                  <Check size={14} aria-hidden="true" />
+                  {savingProfile ? 'Saving…' : 'Save avatar'}
+                </button>
+                <button
+                  type="button"
+                  className={styles.cancelEditBtn}
+                  onClick={() => setDraftAvatar(avatarUrl)}
+                  disabled={savingProfile}
+                >
+                  Discard
+                </button>
+              </div>
+            )}
+
+            {profileError && !displayedNameError && (
+              <p className={styles.fieldError} role="alert" data-testid="profile-save-error">
+                {profileError}
+              </p>
+            )}
+          </div>
+        </form>
+      </section>
+
       {/* ── Wallet address card ── */}
       <section className={styles.panel} aria-label={t('profile.wallet', 'Wallet')}>
         <p className={styles.sectionTitle}>{t('profile.wallet', 'Wallet')}</p>
         <div className={styles.addressCard}>
-          {/* QR thumb — click to open full modal */}
           <button
             className={styles.qrThumb}
             onClick={() => setShowQR(true)}
@@ -232,6 +518,7 @@ const ProfilePage: React.FC = () => {
             color: 'var(--accent)',
             textDecoration: 'none',
           }}
+          onClick={(e) => handleGuardedNavigate('/tasks', e)}
         >
           {t('profile.viewAllTasks', 'View all tasks →')}
         </Link>
@@ -272,7 +559,6 @@ const ProfilePage: React.FC = () => {
       <section className={styles.panel} aria-label={t('profile.preferences', 'Preferences')}>
         <p className={styles.sectionTitle}>{t('profile.preferences', 'Preferences')}</p>
         <div className={styles.toggleList}>
-          {/* Theme */}
           <div className={styles.toggleRow}>
             <label htmlFor="pref-theme" className={styles.toggleLabel}>
               {t('profile.theme', 'Theme')}
@@ -290,7 +576,6 @@ const ProfilePage: React.FC = () => {
             </select>
           </div>
 
-          {/* Language */}
           <div className={styles.toggleRow}>
             <label htmlFor="pref-language" className={styles.toggleLabel}>
               {t('profile.language', 'Language')}
@@ -333,8 +618,27 @@ const ProfilePage: React.FC = () => {
       </section>
 
       {/* ── Modals ── */}
-      {showQR && (
-        <WalletQRCode publicKey={address} onClose={() => setShowQR(false)} />
+      {cropSource && (
+        <AvatarCropModal
+          imageSrc={cropSource.url}
+          mimeType={cropSource.mimeType}
+          onConfirm={handleCropConfirm}
+          onCancel={() => setCropSource(null)}
+        />
+      )}
+
+      {showQR && <WalletQRCode publicKey={address} onClose={() => setShowQR(false)} />}
+
+      {pendingNavigation && (
+        <ConfirmDialog
+          open={Boolean(pendingNavigation)}
+          title="Leave page?"
+          description="You have unsaved profile changes. Are you sure you want to leave without saving?"
+          confirmLabel="Leave page"
+          cancelLabel="Stay"
+          onConfirm={handleConfirmLeave}
+          onCancel={() => setPendingNavigation(null)}
+        />
       )}
 
       {showDisconnectConfirm && (
